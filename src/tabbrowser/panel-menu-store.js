@@ -27,6 +27,10 @@ const BUILTIN = [
   { id: "tiktok-matrix", title: "TikTok 矩阵" },
 ];
 const BUILTIN_IDS = new Set(BUILTIN.map((b) => b.id));
+// Matrix panels hold private accounts, so they are opt-in: off until the user
+// switches them on. Only an explicit `enabled: true` counts.
+const isMatrix = (id) => BUILTIN_IDS.has(id) && id.endsWith("-matrix");
+const enabledFlag = (id, v) => (isMatrix(id) ? v === true : v !== false);
 
 function readRaw() {
   try {
@@ -49,18 +53,23 @@ function list() {
     seen.add(id);
     const b = BUILTIN.find((x) => x.id === id);
     const title = typeof c.title === "string" && c.title.trim() ? c.title.trim() : b.title;
-    out.push({ id, title, enabled: c.enabled !== false });
+    out.push({ id, title, enabled: enabledFlag(id, c.enabled) });
   }
-  for (const b of BUILTIN) if (!seen.has(b.id)) out.push({ ...b, enabled: true });
+  for (const b of BUILTIN) if (!seen.has(b.id)) out.push({ ...b, enabled: enabledFlag(b.id) });
   return out;
 }
 
 // What the menu actually renders. Everything disabled would leave the user with
 // no way to open a panel (and no way back to this setting), so an empty result
-// falls back to the built-ins instead of an empty menu.
+// falls back to the plain panel — never to a matrix that was not switched on.
 function enabled() {
   const on = list().filter((i) => i.enabled);
-  return on.length ? on : BUILTIN.map((b) => ({ ...b, enabled: true }));
+  return on.length ? on : list().filter((i) => !isMatrix(i.id)).map((i) => ({ ...i, enabled: true }));
+}
+
+function isEnabled(id) {
+  const hit = list().find((i) => i.id === id);
+  return !!(hit && hit.enabled);
 }
 
 function save(items) {
@@ -70,7 +79,7 @@ function save(items) {
     const id = String((x && x.id) || "");
     if (!BUILTIN_IDS.has(id) || seen.has(id)) continue;
     seen.add(id);
-    const entry = { id, enabled: !(x && x.enabled === false) };
+    const entry = { id, enabled: enabledFlag(id, x && x.enabled) };
     if (x && typeof x.title === "string" && x.title.trim()) entry.title = x.title.trim();
     clean.push(entry);
   }
@@ -85,4 +94,4 @@ function titleFor(id) {
   return hit ? hit.title : null;
 }
 
-module.exports = { STORE, BUILTIN, list, enabled, save, titleFor };
+module.exports = { STORE, BUILTIN, list, enabled, isMatrix, isEnabled, save, titleFor };

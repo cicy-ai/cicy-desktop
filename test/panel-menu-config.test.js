@@ -29,22 +29,21 @@ function withHome(fn) {
   }
 }
 
-test("panel menu: no config → every built-in, enabled, in shipped order", () => {
+test("panel menu: no config → every built-in listed, matrices off", () => {
   withHome((store) => {
     const list = store.list();
     assert.deepEqual(
       list.map((i) => i.id),
       ["blank", "telegram-matrix", "redroid-matrix", "facebook-matrix", "tiktok-matrix"]
     );
-    assert.ok(list.every((i) => i.enabled));
-    assert.equal(store.enabled().length, 5);
+    assert.deepEqual(store.enabled().map((i) => i.id), ["blank"]);
   });
 });
 
 test("panel menu: homepage can reorder, rename and disable", () => {
   withHome((store) => {
     store.save([
-      { id: "telegram-matrix", title: "我的 TG" },
+      { id: "telegram-matrix", title: "我的 TG", enabled: true },
       { id: "blank" },
       { id: "redroid-matrix", enabled: false },
     ]);
@@ -59,7 +58,7 @@ test("panel menu: homepage can reorder, rename and disable", () => {
     // the dropdown skips the disabled one
     assert.deepEqual(
       store.enabled().map((i) => i.id),
-      ["telegram-matrix", "blank", "facebook-matrix", "tiktok-matrix"]
+      ["telegram-matrix", "blank"]
     );
     // a renamed entry also renames its tab
     assert.equal(store.titleFor("telegram-matrix"), "我的 TG");
@@ -80,11 +79,11 @@ test("panel menu: unknown ids are dropped, never persisted", () => {
   });
 });
 
-test("panel menu: disabling everything falls back to built-ins, never an empty menu", () => {
+test("panel menu: disabling everything falls back to the plain panel, never an empty menu", () => {
   withHome((store) => {
     store.save(store.list().map((i) => ({ ...i, enabled: false })));
     assert.ok(store.list().every((i) => !i.enabled)); // the setting is respected…
-    assert.equal(store.enabled().length, 5); // …but the menu still renders
+    assert.deepEqual(store.enabled().map((i) => i.id), ["blank"]); // …but the menu still renders
   });
 });
 

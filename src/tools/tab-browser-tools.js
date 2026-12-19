@@ -19,7 +19,7 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { z } = require("zod");
-const { app, BrowserWindow, BrowserView, webContents, ipcMain, Menu } = require("electron");
+const { app, BrowserWindow, BrowserView, webContents, ipcMain, Menu, dialog } = require("electron");
 const { attachContextMenu } = require("../utils/context-menu-options");
 const { sendCDP } = require("../utils/cdp-utils");
 
@@ -29,6 +29,7 @@ const PANEL_PRELOAD = path.join(__dirname, "..", "tabbrowser", "panel-preload.js
 const panelCells = require("../tabbrowser/panel-cells");
 const redroidMatrix = require("../tabbrowser/redroid-matrix");
 const { createPanelMenuTemplate } = require("../tabbrowser/panel-menu");
+const panelAccess = require("../tabbrowser/panel-access");
 const { resolvePanelPreset } = require("../tabbrowser/panel-presets");
 const { normalizeCicyTheme, resolveTabChromeTheme } = require("../tabbrowser/tab-theme");
 const { applyTeamIdentityToTab } = require("../tabbrowser/team-tab-identity");
@@ -131,6 +132,12 @@ function machineTeamId() {
 function openPanelTab(m, preset) {
   if (!m || m.accountIdx !== 0) return null;
   const resolved = resolvePanelPreset(preset);
+  const blocked = panelAccess.blockReason(resolved.preset);
+  if (blocked) {
+    const opts = { type: "info", noLink: true, buttons: ["知道了"], message: panelAccess.blockMessage(resolved.preset, blocked) };
+    try { dialog.showMessageBox(m.win, opts).catch(() => {}); } catch (e) {}
+    return null;
+  }
   // Network URL: the preset IS the page path (…/panel/telegram-matrix); ?t= keeps
   // each open a distinct tab (and busts any cache). blank → the generic split panel.
   const page = resolved.preset && resolved.preset !== "blank" ? resolved.preset : "split-panel";
@@ -350,6 +357,10 @@ class TabManager {
 
   addTab(url, opts = {}) {
     const target = (url && String(url).trim()) || startPageUrl(this.accountIdx);
+    // 矩阵是私人的:没启用或没登录就不开,谁来开都一样(菜单 / 启动恢复 / agent / 车队脚本)。
+    const matrix = this.accountIdx === 0 ? panelAccess.matrixIdForUrl(target, PANEL_URL_BASE) : "";
+    const blocked = matrix && panelAccess.blockReason(matrix);
+    if (blocked) throw new Error(panelAccess.blockMessage(matrix, blocked));
     // reuse an existing tab with the same origin+pathname
     const key = url ? stripVol(target) : null;
     if (key) {
@@ -658,7 +669,8 @@ function openHomeWindow(accountIdx, homeUrl, opts = {}) {
     lastPanelRestored = true;
     const panel = readLastPanelState();
     // activate:false —— 启动恢复只把面板放回标签栏,绝不切走当前 tab(用户规矩:tab 在哪就在哪)。
-    if (panel) m.addTab(panel.url, { title: panel.name, activate: false });
+    // 矩阵没启用/没登录时 addTab 会抛错 —— 那就不恢复,首页照常打开。
+    try { if (panel) m.addTab(panel.url, { title: panel.name, activate: false }); } catch (e) {}
   }
   // The local CiCy Code / Docker 团队 tab (:8008) is NOT auto-restored on launch any
   // more: the sidecar keeps running in the background, and the user opens the tab
@@ -685,7 +697,7 @@ function installIpc() {
     // → #tabs 卡在非全屏的 78px 红绿灯让位区 = 我的团队 tab 左边一大块空(实测 mac 全屏)。
     try { e.sender.send("window:fullscreen", !!m.win.isFullScreen()); } catch (err) {}
   });
-  ipcMain.on("tabwin:new", (e, { url }) => { const m = mgr(e); if (m) m.addTab(url || ""); });
+  ipcMain.on("tabwin:new", (e, { url }) => { const m = mgr(e); if (m) { try { m.addTab(url || ""); } catch (err) {} } });
   ipcMain.on("tabwin:panel-menu", (e) => {
     const m = mgr(e);
     if (!m || m.accountIdx !== 0 || !m.win || m.win.isDestroyed()) return;

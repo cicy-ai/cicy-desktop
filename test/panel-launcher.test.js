@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { resolvePanelPreset } = require("../src/tabbrowser/panel-presets");
+const store = require("../src/tabbrowser/panel-menu-store");
 const { createPanelMenuTemplate } = require("../src/tabbrowser/panel-menu");
 
 test("telegram matrix preset creates an empty panel with the requested title", () => {
@@ -14,7 +15,8 @@ test("telegram matrix preset creates an empty panel with the requested title", (
   });
 });
 
-test("panel menu offers blank panel and Telegram matrix actions", () => {
+test("panel menu offers blank panel and Telegram matrix actions once enabled", (t) => {
+  t.mock.method(store, "enabled", () => store.BUILTIN.map((b) => ({ ...b, enabled: true })));
   const opened = [];
   const template = createPanelMenuTemplate((preset) => opened.push(preset));
 

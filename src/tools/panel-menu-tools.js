@@ -60,7 +60,7 @@ function registerTools(registerTool) {
                 "内置面板 id，如 blank / telegram-matrix / redroid-matrix / facebook-matrix"
               ),
             title: z.string().optional().describe("显示名，留空用内置默认名"),
-            enabled: z.boolean().optional().describe("是否在菜单中显示，默认 true"),
+            enabled: z.boolean().optional().describe("是否启用；矩阵面板默认 false，其余默认 true"),
           })
         )
         .describe("菜单项，数组顺序即显示顺序"),

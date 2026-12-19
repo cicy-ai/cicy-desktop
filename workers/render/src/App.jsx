@@ -2087,7 +2087,7 @@ function PanelMenuModal({ onClose }) {
           <button type="button" style={S.x} onClick={onClose} aria-label="close">✕</button>
         </div>
         <div style={S.hint}>
-          {tr("panelMenu.hint", '配置标签栏右上角「+」下拉里的面板项:拖动顺序、改名、关掉不用的。每项都对应一个内置面板页,不能新增。')}
+          {tr("panelMenu.hint", '配置标签栏右上角「+」下拉里的面板项:拖动顺序、改名、关掉不用的。矩阵默认关闭,勾选启用并登录 CiCy Hub 后才能打开。')}
         </div>
         {err && <div style={S.err}>{err}</div>}
         <div style={S.listWrap}>
